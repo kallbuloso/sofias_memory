@@ -4,9 +4,13 @@ All notable, user-facing changes to Sofias Memory are documented in this file.
 
 ## [Unreleased]
 
+No unreleased changes documented yet.
+
+## [0.8.0]
+
 Adds **Contextual Project Memory** (Contract v1), entirely additive to the
 existing API — nothing existing is removed, renamed, or changed in behavior.
-Not yet part of a tagged release.
+Release candidate validation is required before the stable v0.8.0 release.
 
 ### Episodes, Context Checkpoints and Evidence
 

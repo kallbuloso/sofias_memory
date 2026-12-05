@@ -142,7 +142,7 @@ jobs:
       # ancestor, fail-closed, etc.) via `reset_dedicated_database()` before
       # running, so pre-migrating it to head would just be undone
       # immediately -- see `test_migration_bootstrap_postgres_integration.py`.
-      - name: Migrate every database from the built image (0001 -> 0018)
+      - name: Migrate every database from the built image (0001 -> head)
         run: |
           set -e
           for db in \
@@ -177,12 +177,21 @@ jobs:
               sofias-memory:ci run --no-sync alembic upgrade head
           done
 
-      - name: Confirm alembic current == 0018 on the main database
+      - name: Confirm alembic current matches the single migration head
         run: |
-          set -e
+          set -euo pipefail
+          HEADS=$(uv run --no-sync alembic heads)
+          HEAD_COUNT=$(printf '%s\n' "$HEADS" | sed '/^[[:space:]]*$/d' | wc -l)
+          if [ "$HEAD_COUNT" -ne 1 ]; then
+            echo "::error::Expected exactly one Alembic migration head; found $HEAD_COUNT"
+            exit 1
+          fi
+          EXPECTED=$(printf '%s\n' "$HEADS" | awk 'NF {print $1}')
           CURRENT=$(psql -tAc "SELECT version_num FROM alembic_version")
+          echo "alembic expected head: $EXPECTED"
           echo "alembic current: $CURRENT"
-          test "$CURRENT" = "0018"
+          test -n "$EXPECTED"
+          test "$CURRENT" = "$EXPECTED"
 
       # CI-compatible integration modules only -- see docs/development.md
       # and the REL-004 report for the full per-module inventory and the

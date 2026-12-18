@@ -4,7 +4,17 @@ All notable, user-facing changes to Sofias Memory are documented in this file.
 
 ## [Unreleased]
 
-No unreleased changes documented yet.
+### Sessions v1 negotiation and permanent deletion
+
+- `GET /api/v1/info` adds `contracts.sessions="1"` and four Session
+  capabilities in fixed order, without removing existing fields.
+- New `DELETE /api/v1/sessions/{session_uuid}` permanently deletes active
+  or archived Sessions and owned entries/Agent links (`204`; repeated/missing
+  `404 SESSION_NOT_FOUND`). Query and PipelineRun audit survives with a
+  null Session FK; Query session_context ids are cleared. Independent
+  Knowledge and Cognitive Memory are preserved.
+- ADR-0020 and Sessions Feature Contract amendment, no schema migration
+  or package version change. Unreleased, pending CI validation.
 
 ## [0.8.0]
 

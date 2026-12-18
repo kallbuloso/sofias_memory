@@ -408,7 +408,10 @@ Nunca inferir Session a partir de:
 - `Document.metadata`;
 - `PipelineRun.input`.
 
-Sessions não recebem hard delete público.
+Sessions aceitam DELETE público explícito e definitivo, segundo ADR-0020.
+O DELETE remove Session/SessionEntries/AgentSession; preserva Query e PipelineRun
+com session_id NULL, limpando queries.session_context_entry_ids.
+Não é Forget e não elimina conhecimento ou MemoryItems independentes.
 
 ---
 

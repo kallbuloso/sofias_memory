@@ -51,7 +51,8 @@ A Session gives the caller a durable temporal container. The caller still decide
 
 ## 3. Session lifecycle
 
-Sessions have a management lifecycle rather than destructive deletion.
+Sessions have an active/archived management lifecycle plus explicit
+permanent deletion (ADR-0020).
 
 Supported management operations:
 
@@ -62,9 +63,15 @@ GET   /api/v1/sessions/{session_uuid}
 PATCH /api/v1/sessions/{session_uuid}
 POST  /api/v1/sessions/{session_uuid}/archive
 POST  /api/v1/sessions/{session_uuid}/restore
+DELETE /api/v1/sessions/{session_uuid}
 ```
 
-There is intentionally no public Session hard-delete/purge route.
+DELETE works on active or archived Sessions: first successful request
+returns 204 (no body), second or missing UUID returns
+404 SESSION_NOT_FOUND. SessionEntries and Agent links are removed, while
+Query and PipelineRun audit survives with Session FK set to NULL and
+Query session_context_entry_ids cleared. Ingested Knowledge and Cognitive
+Memory remain. This is not a semantic Forget or a full-instance PII wipe.
 
 Archive/restore changes Session availability/state while preserving its identity and history.
 

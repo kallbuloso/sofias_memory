@@ -20,7 +20,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
 from sofias_memory.config import load_settings
-from sofias_memory.domain import PipelineRunStatus, PipelineType, SessionStatus
+from sofias_memory.domain import AgentStatus, PipelineRunStatus, PipelineType, SessionStatus
 from sofias_memory.infrastructure.postgres import (
     PostgresUnitOfWork,
     create_async_engine_from_settings,
@@ -28,12 +28,19 @@ from sofias_memory.infrastructure.postgres import (
     dispose_async_engine,
 )
 from sofias_memory.infrastructure.postgres.models import (
+    Agent,
+    AgentSession,
     PipelineRun,
     Query,
     Session,
     SessionEntry,
 )
 from sofias_memory.infrastructure.postgres.types import AsyncSessionFactory
+from sofias_memory.schemas.common import ErrorCode
+from sofias_memory.services.provenance import ProvenanceService
+from sofias_memory.services.runs import RunService
+from sofias_memory.services.session_entries import SessionEntryService
+from sofias_memory.services.sessions import SessionService
 
 POSTGRES_SESSIONS_ENV = "SOFIAS_MEMORY_RUN_POSTGRES_SESSIONS_TESTS"
 
@@ -529,3 +536,86 @@ async def test_session_delete_sets_pipeline_run_session_id_null(
         assert surviving_run.session_id is None
     finally:
         await cleanup_sessions(postgres_session_factory, session_ids=set(), run_ids={run.id})
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+@pytest.mark.parametrize("archived", [False, True])
+async def test_session_hard_delete_preserves_audit_without_session_context(
+    postgres_session_factory: AsyncSessionFactory, archived: bool
+) -> None:
+    """Real FKs: Entries and Agent links cascade; Query/Run remain unassociated."""
+    target = build_session(key=f"delete-{uuid4().hex}")
+    if archived:
+        target.status = SessionStatus.ARCHIVED
+    entry = build_entry(session_id=target.id, content="Private session entry")
+    query = build_query(session_id=target.id)
+    query.session_context_entry_ids = [entry.id]
+    run = build_run(session_id=target.id)
+    agent = Agent(
+        id=uuid4(),
+        name=f"deleteagent-{uuid4().hex}",
+        display_name=None,
+        description=None,
+        instructions=None,
+        metadata_={},
+        status=AgentStatus.ACTIVE,
+    )
+    association = AgentSession(agent_id=agent.id, session_id=target.id)
+    try:
+        async with postgres_session_factory() as db:
+            db.add_all([target, agent])
+            await db.flush()
+            db.add_all([entry, query, run, association])
+            await db.commit()
+
+        await SessionService(session_factory=postgres_session_factory).delete_session(target.id)
+
+        async with postgres_session_factory() as db:
+            assert await db.get(Session, target.id) is None
+            assert await db.get(SessionEntry, entry.id) is None
+            assert await db.get(AgentSession, (agent.id, target.id)) is None
+            assert await db.get(Agent, agent.id) is not None
+            kept_query = await db.get(Query, query.id)
+            kept_run = await db.get(PipelineRun, run.id)
+            assert kept_query is not None
+            assert kept_query.session_id is None
+            assert kept_query.session_context_entry_ids == []
+            assert kept_run is not None
+            assert kept_run.session_id is None
+
+        provenance = await ProvenanceService(
+            load_settings(), session_factory=postgres_session_factory
+        ).query(query.id)
+        assert provenance.session_uuid is None
+        assert provenance.session_context == []
+        run_detail = await RunService(session_factory=postgres_session_factory).get_run(
+            run.id
+        )
+        assert run_detail.session_uuid is None
+
+        with pytest.raises(Exception) as session_exc:
+            await SessionService(session_factory=postgres_session_factory).get_session(
+                target.id
+            )
+        assert getattr(session_exc.value, "status_code", None) == 404
+
+        with pytest.raises(Exception) as entries_exc:
+            await SessionEntryService(session_factory=postgres_session_factory).list_entries(
+                target.id, limit=10, offset=0, ascending=True
+            )
+        assert getattr(entries_exc.value, "status_code", None) == 404
+
+        with pytest.raises(Exception) as delete_exc:
+            await SessionService(session_factory=postgres_session_factory).delete_session(
+                target.id
+            )
+        assert getattr(delete_exc.value, "status_code", None) == 404
+        assert getattr(delete_exc.value, "code", None) == ErrorCode.SESSION_NOT_FOUND
+    finally:
+        async with postgres_session_factory() as db:
+            await db.execute(delete(Query).where(Query.id == query.id))
+            await db.execute(delete(PipelineRun).where(PipelineRun.id == run.id))
+            await db.execute(delete(Agent).where(Agent.id == agent.id))
+            await db.execute(delete(Session).where(Session.id == target.id))
+            await db.commit()

@@ -1,5 +1,11 @@
 # Easypanel Deployment (EASYPANEL-001)
 
+> **Candidate-specific guidance:** See [v0.8.0-rc.2 deployment and Elyder
+> compatibility checklist](v0.8.0-rc.2-validation.md) before testing the
+> candidate image. The release tag and GHCR image are not created by preparing
+> these docs. Older validation evidence below remains historical.
+
+
 This is the proven, canonical guide for deploying Sofias Memory on Easypanel
 from the exact release image
 `ghcr.io/kallbuloso/sofias-memory:0.4.0` — no build, no source checkout, no

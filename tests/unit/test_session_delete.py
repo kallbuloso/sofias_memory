@@ -166,9 +166,7 @@ async def test_delete_http_204_404_and_api_key(
             database_url="postgresql+asyncpg://sf:fake@postgres:5432/sf",
             neo4j_password="fake-neo4j",
             llm_api_key="sk-fake",
-            cognitive_idempotency_hmac_key=(
-                "test-cognitive-idempotency-hmac-key-0123456789abcdef"
-            ),
+            cognitive_idempotency_hmac_key=("test-cognitive-idempotency-hmac-key-0123456789abcdef"),
             app_env="test",
             data_directory=tmp_path,
         ),

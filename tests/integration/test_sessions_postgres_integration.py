@@ -575,9 +575,7 @@ async def test_session_hard_delete_preserves_audit_without_session_context(
             db.add_all([entry, query, run, association])
             await db.commit()
 
-        await SessionService(session_factory=postgres_session_factory).delete_session(
-            target.id
-        )
+        await SessionService(session_factory=postgres_session_factory).delete_session(target.id)
 
         async with postgres_session_factory() as db:
             assert await db.get(Session, target.id) is None
@@ -597,15 +595,11 @@ async def test_session_hard_delete_preserves_audit_without_session_context(
         ).query(query.id)
         assert provenance.session_uuid is None
         assert provenance.session_context == []
-        run_detail = await RunService(session_factory=postgres_session_factory).get_run(
-            run.id
-        )
+        run_detail = await RunService(session_factory=postgres_session_factory).get_run(run.id)
         assert run_detail.session_uuid is None
 
         with pytest.raises(SofiasMemoryError) as session_exc:
-            await SessionService(session_factory=postgres_session_factory).get_session(
-                target.id
-            )
+            await SessionService(session_factory=postgres_session_factory).get_session(target.id)
         assert getattr(session_exc.value, "status_code", None) == 404
 
         with pytest.raises(SofiasMemoryError) as entries_exc:
@@ -615,9 +609,7 @@ async def test_session_hard_delete_preserves_audit_without_session_context(
         assert getattr(entries_exc.value, "status_code", None) == 404
 
         with pytest.raises(SofiasMemoryError) as delete_exc:
-            await SessionService(session_factory=postgres_session_factory).delete_session(
-                target.id
-            )
+            await SessionService(session_factory=postgres_session_factory).delete_session(target.id)
         assert getattr(delete_exc.value, "status_code", None) == 404
         assert getattr(delete_exc.value, "code", None) == ErrorCode.SESSION_NOT_FOUND
     finally:

@@ -29,9 +29,7 @@ class QueryRepository:
         Query audit, answers and knowledge provenance remain independent.
         """
         await self._session.execute(
-            update(Query)
-            .where(Query.session_id == session_id)
-            .values(session_context_entry_ids=[])
+            update(Query).where(Query.session_id == session_id).values(session_context_entry_ids=[])
         )
 
     async def get_by_id(self, query_id: UUID) -> Query | None:

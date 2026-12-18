@@ -19,8 +19,14 @@ import pytest_asyncio
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
+from sofias_memory.api.errors import SofiasMemoryError
 from sofias_memory.config import load_settings
-from sofias_memory.domain import AgentStatus, PipelineRunStatus, PipelineType, SessionStatus
+from sofias_memory.domain import (
+    AgentStatus,
+    PipelineRunStatus,
+    PipelineType,
+    SessionStatus,
+)
 from sofias_memory.infrastructure.postgres import (
     PostgresUnitOfWork,
     create_async_engine_from_settings,
@@ -569,7 +575,9 @@ async def test_session_hard_delete_preserves_audit_without_session_context(
             db.add_all([entry, query, run, association])
             await db.commit()
 
-        await SessionService(session_factory=postgres_session_factory).delete_session(target.id)
+        await SessionService(session_factory=postgres_session_factory).delete_session(
+            target.id
+        )
 
         async with postgres_session_factory() as db:
             assert await db.get(Session, target.id) is None
@@ -594,19 +602,19 @@ async def test_session_hard_delete_preserves_audit_without_session_context(
         )
         assert run_detail.session_uuid is None
 
-        with pytest.raises(Exception) as session_exc:
+        with pytest.raises(SofiasMemoryError) as session_exc:
             await SessionService(session_factory=postgres_session_factory).get_session(
                 target.id
             )
         assert getattr(session_exc.value, "status_code", None) == 404
 
-        with pytest.raises(Exception) as entries_exc:
+        with pytest.raises(SofiasMemoryError) as entries_exc:
             await SessionEntryService(session_factory=postgres_session_factory).list_entries(
                 target.id, limit=10, offset=0, ascending=True
             )
         assert getattr(entries_exc.value, "status_code", None) == 404
 
-        with pytest.raises(Exception) as delete_exc:
+        with pytest.raises(SofiasMemoryError) as delete_exc:
             await SessionService(session_factory=postgres_session_factory).delete_session(
                 target.id
             )

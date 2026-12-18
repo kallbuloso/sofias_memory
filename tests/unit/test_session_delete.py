@@ -1,4 +1,7 @@
-"""Session DELETE service and HTTP contract; PostgreSQL cascades are integration-tested."""
+"""Session DELETE service and HTTP contract.
+
+PostgreSQL cascades are integration-tested separately.
+"""
 
 from __future__ import annotations
 
@@ -163,7 +166,9 @@ async def test_delete_http_204_404_and_api_key(
             database_url="postgresql+asyncpg://sf:fake@postgres:5432/sf",
             neo4j_password="fake-neo4j",
             llm_api_key="sk-fake",
-            cognitive_idempotency_hmac_key="test-cognitive-idempotency-hmac-key-0123456789abcdef",
+            cognitive_idempotency_hmac_key=(
+                "test-cognitive-idempotency-hmac-key-0123456789abcdef"
+            ),
             app_env="test",
             data_directory=tmp_path,
         ),
@@ -179,7 +184,7 @@ async def test_delete_http_204_404_and_api_key(
         repeated = await client.delete(url, headers={API_KEY_HEADER: API_KEY})
 
     assert denied.status_code == 401
-    assert not deleted is False
+    assert deleted is True
     assert success.status_code == 204
     assert success.content == b""
     assert repeated.status_code == 404

@@ -152,7 +152,11 @@ async def test_info_returns_expected_application_metadata() -> None:
         "embedding_model": "text-embedding-test",
         "embedding_dimensions": 3072,
         "api_contract_version": "1",
-        "contracts": {"cognitive_memory": "1", "contextual_project_memory": "1", "sessions": "1"},
+        "contracts": {
+            "cognitive_memory": "1",
+            "contextual_project_memory": "1",
+            "sessions": "1",
+        },
         "capabilities": [
             *COGNITIVE_CAPABILITIES,
             *CONTEXTUAL_CAPABILITIES,
@@ -363,12 +367,22 @@ async def test_info_activates_contextual_project_memory_contract_additively() ->
         )
 
     assert first["api_contract_version"] == "1"
-    assert first["contracts"] == {"cognitive_memory": "1", "contextual_project_memory": "1"}
+    assert first["contracts"] == {
+        "cognitive_memory": "1",
+        "contextual_project_memory": "1",
+        "sessions": "1",
+    }
     assert list(cast(dict[str, str], first["contracts"])) == [
         "cognitive_memory",
         "contextual_project_memory",
+        "sessions",
     ]
-    assert first["capabilities"] == [*COGNITIVE_CAPABILITIES, *CONTEXTUAL_CAPABILITIES]
+    assert first["capabilities"] == [
+        *COGNITIVE_CAPABILITIES,
+        *CONTEXTUAL_CAPABILITIES,
+        *SESSIONS_CAPABILITIES,
+    ]
+    assert cast(dict[str, str], first["contracts"])["sessions"] == "1"
     assert first["contracts"] == second["contracts"]
     assert first["capabilities"] == second["capabilities"]
 
@@ -385,7 +399,9 @@ async def test_info_advertises_no_phantom_or_independent_contextual_capability()
 
     capabilities = cast(list[str], data["capabilities"])
     contextual = [c for c in capabilities if c.startswith("contextual_project_memory")]
+    sessions = [c for c in capabilities if c.startswith("sessions.")]
     assert contextual == CONTEXTUAL_CAPABILITIES
+    assert sessions == SESSIONS_CAPABILITIES
     assert len(set(capabilities)) == len(capabilities)
     for phantom in (
         "contextual_project_memory.evidence",

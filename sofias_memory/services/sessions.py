@@ -55,8 +55,10 @@ type UnitOfWorkFactory = Callable[[], SessionUnitOfWork]
 
 
 class SessionService:
-    """Manage first-class Session lifecycle without touching SessionEntry,
-    Query, or PipelineRun (out of scope for SM-602)."""
+    """Manage first-class Sessions and explicit PostgreSQL-only deletion.
+
+    Other lifecycle operations retain their original SM-602 semantics.
+    """
 
     def __init__(
         self,

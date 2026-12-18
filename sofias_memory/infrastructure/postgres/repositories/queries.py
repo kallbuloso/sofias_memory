@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import cast
 from uuid import UUID
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sofias_memory.infrastructure.postgres.models import Query
@@ -21,16 +21,6 @@ class QueryRepository:
         self._session.add(query)
         await self._session.flush()
         return query
-
-    async def clear_session_context(self, session_id: UUID) -> None:
-        """Remove denormalized entry ids before deleting their owning Session.
-
-        The Session FK itself is SET NULL by PostgreSQL upon deletion.
-        Query audit, answers and knowledge provenance remain independent.
-        """
-        await self._session.execute(
-            update(Query).where(Query.session_id == session_id).values(session_context_entry_ids=[])
-        )
 
     async def get_by_id(self, query_id: UUID) -> Query | None:
         result = await self._session.scalar(select(Query).where(Query.id == query_id))

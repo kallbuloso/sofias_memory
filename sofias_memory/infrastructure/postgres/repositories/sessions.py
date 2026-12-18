@@ -5,12 +5,12 @@ from __future__ import annotations
 from typing import cast
 from uuid import UUID
 
-from sqlalchemy import Table, func, select
+from sqlalchemy import Table, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sofias_memory.domain import SessionStatus
-from sofias_memory.infrastructure.postgres.models import Session
+from sofias_memory.infrastructure.postgres.models import Query, Session
 
 
 class SessionRepository:
@@ -30,7 +30,14 @@ class SessionRepository:
         return cast(Session | None, result)
 
     async def delete(self, session: Session) -> None:
-        """Delete a row already locked by the service; DB FKs own the cascades."""
+        """Clear Query session-context IDs and delete the locked Session atomically.
+
+        The Query array does not have an FK; all other associations are handled
+        by existing PostgreSQL CASCADE / SET NULL constraints.
+        """
+        await self._session.execute(
+            update(Query).where(Query.session_id == session.id).values(session_context_entry_ids=[])
+        )
         await self._session.delete(session)
         await self._session.flush()
 

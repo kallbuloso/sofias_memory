@@ -50,24 +50,15 @@ class Sessions:
 
     async def delete(self, session: Session) -> None:
         assert self.store.session is session
-        self.store.calls.append("delete")
-        self.store.session = None
-
-
-class Queries:
-    def __init__(self, store: Store) -> None:
-        self.store = store
-
-    async def clear_session_context(self, session_id: UUID) -> None:
-        assert self.store.session and self.store.session.id == session_id
         self.store.calls.append("clear")
         self.store.query_ids = []
+        self.store.calls.append("delete")
+        self.store.session = None
 
 
 class UnitOfWork:
     def __init__(self, store: Store) -> None:
         self.sessions = Sessions(store)
-        self.queries = Queries(store)
         self.store = store
 
     async def __aenter__(self) -> UnitOfWork:

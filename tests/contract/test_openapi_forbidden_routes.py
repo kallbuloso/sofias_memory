@@ -166,15 +166,14 @@ def test_dataset_delete_route_present() -> None:
 
 
 def test_session_management_routes_present_with_exact_methods() -> None:
-    """SM-602 scope: only Session management, no hard delete."""
+    """ADR-0020: additive DELETE is the sole new Session management method."""
 
     schema = openapi_schema()
     paths = schema["paths"]
     assert isinstance(paths, dict)
 
     assert set(paths["/api/v1/sessions"]) == {"get", "post"}
-    assert set(paths["/api/v1/sessions/{session_uuid}"]) == {"get", "patch"}
-    assert "delete" not in paths["/api/v1/sessions/{session_uuid}"]
+    assert set(paths["/api/v1/sessions/{session_uuid}"]) == {"get", "patch", "delete"}
     assert set(paths["/api/v1/sessions/{session_uuid}/archive"]) == {"post"}
     assert set(paths["/api/v1/sessions/{session_uuid}/restore"]) == {"post"}
 
@@ -264,20 +263,23 @@ def test_remember_and_runs_session_uuid_surface_is_additive_only() -> None:
     assert "session_id" not in {p["name"] for p in run_list_params}
 
 
-def test_no_session_hard_delete_or_purge_surface_exists() -> None:
-    """SM-606 SS 43: Sessions never gained a hard-delete/purge API, and
-    Forget EVERYTHING is not, and never becomes, an alias for one."""
+def test_session_delete_is_exclusive_without_any_generic_purge_surface() -> None:
+    """ADR-0020 adds one precise Session DELETE, never an Entry DELETE or Forget alias."""
 
     schema = openapi_schema()
     paths = schema["paths"]
     assert isinstance(paths, dict)
 
-    assert "delete" not in paths.get("/api/v1/sessions/{session_uuid}", {})
+    session_path = "/api/v1/sessions/{session_uuid}"
+    assert "delete" in paths[session_path]
+    responses = paths[session_path]["delete"]["responses"]
+    assert "204" in responses
+    assert "404" in responses
     assert "/api/v1/sessions/{session_uuid}/purge" not in paths
     assert "/api/v1/sessions/{session_uuid}/entries/{entry_id}" not in paths
-    for path, operations in paths.items():
-        if path.startswith("/api/v1/sessions"):
-            assert "delete" not in operations, path
+    for route, operations in paths.items():
+        if route.startswith("/api/v1/sessions") and route != session_path:
+            assert "delete" not in operations, route
 
 
 def test_skill_management_routes_present_with_exact_methods() -> None:

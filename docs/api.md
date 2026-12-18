@@ -389,6 +389,10 @@ curl -sS -X POST "$SOFIAS_MEMORY_URL/api/v1/sessions/$SESSION_UUID/archive" \
 curl -sS -X POST "$SOFIAS_MEMORY_URL/api/v1/sessions/$SESSION_UUID/restore" \
   -H "X-API-Key: $SOFIAS_MEMORY_API_KEY"
 
+# Permanently delete one Session (204 bodyless; 404 SESSION_NOT_FOUND when absent)
+curl -sS -i -X DELETE "$SOFIAS_MEMORY_URL/api/v1/sessions/$SESSION_UUID" \
+  -H "X-API-Key: $SOFIAS_MEMORY_API_KEY"
+
 # Append a SessionEntry (external_id optional, unique per Session)
 curl -sS -X POST "$SOFIAS_MEMORY_URL/api/v1/sessions/$SESSION_UUID/entries" \
   -H "X-API-Key: $SOFIAS_MEMORY_API_KEY" -H "Content-Type: application/json" \
@@ -421,6 +425,29 @@ archived. The same `external_id` with a *different* payload is
 `GET /api/v1/sessions/{session_uuid}/queries` and the Run/Query provenance
 endpoints only ever return rows first-class associated by the persisted FK
 — never a row that merely happens to contain matching text.
+
+**Permanent Session deletion:** `DELETE /api/v1/sessions/{session_uuid}`
+requires `X-API-Key`, returns HTTP **204 No Content** and an empty body, or
+`404 SESSION_NOT_FOUND` for absent/already-deleted UUIDs. It works for ACTIVE
+and ARCHIVED Sessions. PostgreSQL cascades SessionEntries and Agent↔Session
+associations, retains Query and PipelineRun rows with `session_id=NULL`,
+and clears `queries.session_context_entry_ids` in the same transaction.
+Consequently, Query provenance returns `session_uuid=null` and
+`session_context=[]`, Run read endpoints report `session_uuid=null`, and
+Session/Entry/Session-query reads for the deleted UUID return 404. Neo4j is
+not involved. There is no automatic Contextual or Knowledge Forget.
+
+**Independent retention:** Query `query_text`/`answer`, PipelineRun audit
+data, Knowledge and Cognitive Memory remain intact, even if they independently
+contain text quoted from an old conversation. Session DELETE is **not**
+whole-instance personal-data erasure. A caller may explicitly create a new
+Session reusing the removed external `session_id`, with a new UUID.
+
+**Sessions compatibility negotiation:** `GET /api/v1/info` now includes
+`contracts.sessions="1"` and the four capabilities `sessions.write`,
+`sessions.read`, `sessions.archive`, `sessions.delete`, appended after
+existing groups in that fixed order. Negotiate the contract instead of
+inferring support from application SemVer.
 
 ## 11. Cognify
 
@@ -860,6 +887,11 @@ capabilities described in §21.1.
 ```bash
 curl -sS "$SOFIAS_MEMORY_URL/api/v1/info" -H "X-API-Key: $SOFIAS_MEMORY_API_KEY"
 ```
+
+The same `GET /api/v1/info` additionally advertises independent
+`contracts.sessions = "1"` with four Session capabilities; see §11a.
+These are additive to the Cognitive Memory and Contextual Project Memory
+contracts and do not change any existing capability.
 
 ### 20.2 Create
 

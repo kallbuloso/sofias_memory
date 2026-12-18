@@ -65,6 +65,19 @@ cognitive_memory.supersede
 cognitive_memory.forget
 ```
 
+For Sessions contract `1` (`contracts.sessions == "1"`), it advertises:
+
+```text
+sessions.write
+sessions.read
+sessions.archive
+sessions.delete
+```
+
+Session deletion is `DELETE /api/v1/sessions/{session_uuid}` (204;
+404 SESSION_NOT_FOUND on repeat). It removes temporal Session history but
+retains independent Query/Run audit and semantic Knowledge/Memory.
+
 For Contextual Project Memory contract `1` (`contracts.contextual_project_memory == "1"`), it advertises:
 
 ```text

@@ -27,6 +27,7 @@ class SessionRepositoryForSessions(Protocol):
     async def add(self, session: Session) -> Session: ...
     async def get_by_id(self, session_id: UUID) -> Session | None: ...
     async def get_by_id_for_update(self, session_id: UUID) -> Session | None: ...
+    async def delete(self, session: Session) -> None: ...
     async def list_paginated(
         self,
         *,
@@ -49,8 +50,10 @@ type UnitOfWorkFactory = Callable[[], SessionUnitOfWork]
 
 
 class SessionService:
-    """Manage first-class Session lifecycle without touching SessionEntry,
-    Query, or PipelineRun (out of scope for SM-602)."""
+    """Manage first-class Sessions and explicit PostgreSQL-only deletion.
+
+    Other lifecycle operations retain their original SM-602 semantics.
+    """
 
     def __init__(
         self,
@@ -144,6 +147,20 @@ class SessionService:
             await uow.commit()
             return result
 
+    async def delete_session(self, session_uuid: UUID) -> None:
+        """Delete one Session under a row lock, preserving unrelated audit.
+
+        The repository clears the non-FK Query context-id arrays, then
+        deletes the Session, whose FKs cascade entries/Agent associations
+        and null Query/Run associations in the same transaction.
+        """
+        async with self._unit_of_work_factory() as uow:
+            session = await uow.sessions.get_by_id_for_update(session_uuid)
+            if session is None:
+                raise session_delete_not_found_error(session_uuid)
+            await uow.sessions.delete(session)
+            await uow.commit()
+
     async def archive_session(self, session_uuid: UUID) -> SessionResult:
         async with self._unit_of_work_factory() as uow:
             session = await require_session_for_update(uow, session_uuid)
@@ -212,6 +229,15 @@ def session_result(session: Session) -> SessionResult:
 def session_not_found_error(session_uuid: UUID) -> SofiasMemoryError:
     return SofiasMemoryError(
         code=ErrorCode.INVALID_REQUEST,
+        status_code=HTTPStatus.NOT_FOUND,
+        message="Session does not exist.",
+        details={"session_uuid": str(session_uuid)},
+    )
+
+
+def session_delete_not_found_error(session_uuid: UUID) -> SofiasMemoryError:
+    return SofiasMemoryError(
+        code=ErrorCode.SESSION_NOT_FOUND,
         status_code=HTTPStatus.NOT_FOUND,
         message="Session does not exist.",
         details={"session_uuid": str(session_uuid)},

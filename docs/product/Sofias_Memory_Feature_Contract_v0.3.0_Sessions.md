@@ -948,7 +948,9 @@ ON DELETE CASCADE
 
 É um strict owned child.
 
-Apesar disso, hard delete de Session não possui endpoint público no v0.3.0.
+O baseline histórico v0.3.0 não expunha hard delete público.
+A evolução Sessions Contract v1 (ADR-0020, §27) adiciona este endpoint.
+As políticas FK abaixo não foram alteradas.
 
 ## Query
 
@@ -1162,3 +1164,73 @@ A feature é considerada concluída quando:
 - nenhuma alteração é necessária no Neo4j;
 - compatibilidade de chamadas pré-v0.3 sem Session permanece validada;
 - integration/smoke tests confirmam os invariants deste contrato.
+---
+
+# 27. Amendment — Sessions compatibility handshake e exclusão definitiva (2026-12-17)
+
+**Status:** accepted (ADR-0020); implementação desta evolução depende do CI.
+**Sessions Contract:** `1`, independente do SemVer da aplicação.
+
+Este amendment substitui somente a ausência de hard delete público
+documentada no §18 para o baseline histórico v0.3.0 e torna o suporte
+negociável em `GET /api/v1/info`. Não muda Append, external_id, os
+lifecycle operations Archive/Restore, Remember, Recall, Forget ou os FKs
+existentes.
+
+## 27.1 Negociação de compatibilidade
+
+`GET /api/v1/info` inclui `contracts["sessions"] = "1"` e acrescenta
+`capabilities` depois das capacidades cognitivas e contextuais, na seguinte
+ordem imutável:
+
+```text
+sessions.write
+sessions.read
+sessions.archive
+sessions.delete
+```
+
+- `sessions.write`: `POST /sessions` e `POST /sessions/{uuid}/entries`.
+  O append mantém replay seguro por `external_id` quando fornecido.
+- `sessions.read`: `GET /sessions` com paginação e filtros `session_id` e
+  `status`, `GET /sessions/{uuid}` e `GET /sessions/{uuid}/entries`
+  com paginação e `order=asc|desc`.
+- `sessions.archive`: `POST /sessions/{uuid}/archive` e `/restore`.
+- `sessions.delete`: a operação definitiva descrita abaixo.
+
+Os paths públicos acima usam o prefixo `/api/v1`. O Consumer deve exigir
+contract/capabilities no handshake; nunca inferir pelo SemVer.
+
+## 27.2 DELETE /api/v1/sessions/{session_uuid}
+
+Exige autenticação `X-API-Key`. A operação permite Session ativa ou
+arquivada. Primeiro sucesso: HTTP **204 No Content**, sem envelope nem body.
+Uma segunda exclusão, ou Session inexistente: HTTP **404**, envelope padrão
+com `error.code = SESSION_NOT_FOUND`. Não há no-op idempotente de estado.
+
+A exclusão é uma transação PostgreSQL única: bloquear a Session, limpar
+`queries.session_context_entry_ids` de Queries que a referenciam e remover
+a Session. As FKs aplicam `CASCADE` a `session_entries` e
+`agent_sessions`, e `SET NULL` a `queries.session_id` e
+`pipeline_runs.session_id`. GET Session, Entries e Query history da
+Session excluída respondem 404. Provenance de Query preservada responde
+`session_uuid=null` e `session_context=[]`, e Runs preservados também
+respondem `session_uuid=null`.
+
+A operação não cria PipelineRun, não toca em Neo4j nem em `graph_outbox`,
+não demanda nova migration e não cancela trabalho já admitido.
+
+## 27.3 Permanência e limites
+
+Query e PipelineRun continuam como audit records independentes. Datasets,
+Sources, Documents, Chunks, Knowledge, Cognitive Memory, Episodes e
+Checkpoints independentes não são excluídos nem passados por Forget. O
+conteúdo de `queries.query_text`, `queries.answer` e payload operacional
+de PipelineRun é mantido; pode conter trechos da interação como auditoria
+independente. **DELETE Session não equivale a apagamento integral de PII em
+todos os domínios.** Apagamentos mais amplos dependem de operações
+independentes e explicitamente autorizadas.
+
+Após exclusão, o external key `session_id` pode ser utilizado em um novo
+Create, criando novo `session_uuid`; nenhuma entry/link anterior reaparece.
+Referências textuais legadas em payloads não criam/recriam Session.

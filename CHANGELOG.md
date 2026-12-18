@@ -4,7 +4,17 @@ All notable, user-facing changes to Sofias Memory are documented in this file.
 
 ## [Unreleased]
 
-No unreleased changes documented yet.
+### Security: remove unused orjson dependency
+
+- Removed the unused direct `orjson` runtime dependency from
+  `pyproject.toml` and the synchronized `uv.lock` entry; no application
+  source changes, no package version bump, and no release.
+- The previous lock pinned `orjson==3.11.9`, flagged by pip-audit with
+  `PYSEC-2026-4403`, `PYSEC-2026-4405` and `PYSEC-2026-4406`.
+  Removal avoids shipping the affected package; the CI security gate must
+  confirm the updated runtime closure before merge.
+- No Cognitive Memory, Contextual Project Memory, or Sessions API contract
+  is changed.
 
 ## [0.8.0]
 

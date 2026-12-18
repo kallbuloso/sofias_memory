@@ -18,7 +18,6 @@ dependencies = [
     "httpx>=0.28,<1",
     "tenacity>=9,<10",
     "structlog>=25,<26",
-    "orjson>=3.10,<4",
     "python-multipart>=0.0.20,<1",
     "aiofiles>=24,<25",
     "filetype>=1.2,<2",

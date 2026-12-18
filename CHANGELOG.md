@@ -4,15 +4,32 @@ All notable, user-facing changes to Sofias Memory are documented in this file.
 
 ## [Unreleased]
 
+No unreleased changes documented yet.
+
+## [0.8.0]
+
+Adds **Contextual Project Memory** (Contract v1), entirely additive to the
+existing API — nothing existing is removed, renamed, or changed in behavior.
+Release candidate validation is required before the stable v0.8.0 release.
+
+### v0.8.0-rc.2 — Changes since v0.8.0-rc.1
+
+The second release candidate retains Cognitive Memory v1 and Contextual
+Project Memory v1 and adds Sessions contract v1, including per-Session
+permanent deletion. It also removes the unused vulnerable `orjson`
+dependency. No new Alembic migration was added relative to rc.1
+(database head remains `0022`). The canonical package version remains
+`0.8.0`; the `-rc.2` suffix belongs to the release tag and GHCR image.
+
 ### Security: remove unused orjson dependency
 
 - Removed the unused direct `orjson` runtime dependency from
-  `pyproject.toml` and the synchronized `uv.lock` entry; no application
-  source changes, no package version bump, and no release.
+  `pyproject.toml` and synchronized `uv.lock`; no runtime code changes
+  or package version bump.
 - The previous lock pinned `orjson==3.11.9`, flagged by pip-audit with
   `PYSEC-2026-4403`, `PYSEC-2026-4405` and `PYSEC-2026-4406`.
-  Removal avoids shipping the affected package; the CI security gate must
-  confirm the updated runtime closure before merge.
+  CI #158 and the combined CI #160/#161 passed with no known
+  vulnerabilities in the runtime dependency audit.
 - No Cognitive Memory, Contextual Project Memory, or Sessions API contract
   is changed.
 
@@ -26,13 +43,7 @@ All notable, user-facing changes to Sofias Memory are documented in this file.
   null Session FK; Query session_context ids are cleared. Independent
   Knowledge and Cognitive Memory are preserved.
 - ADR-0020 and Sessions Feature Contract amendment, no schema migration
-  or package version change. Unreleased, pending CI validation.
-
-## [0.8.0]
-
-Adds **Contextual Project Memory** (Contract v1), entirely additive to the
-existing API — nothing existing is removed, renamed, or changed in behavior.
-Release candidate validation is required before the stable v0.8.0 release.
+  or package version change. CI #160/#161 and Integration #124 passed.
 
 ### Episodes, Context Checkpoints and Evidence
 

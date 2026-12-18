@@ -28,6 +28,12 @@ COGNITIVE_CAPABILITIES = [
     "cognitive_memory.supersede",
     "cognitive_memory.forget",
 ]
+SESSIONS_CAPABILITIES = [
+    "sessions.write",
+    "sessions.read",
+    "sessions.archive",
+    "sessions.delete",
+]
 CONTEXTUAL_CAPABILITIES = [
     "contextual_project_memory.episodes",
     "contextual_project_memory.checkpoints",
@@ -146,8 +152,12 @@ async def test_info_returns_expected_application_metadata() -> None:
         "embedding_model": "text-embedding-test",
         "embedding_dimensions": 3072,
         "api_contract_version": "1",
-        "contracts": {"cognitive_memory": "1", "contextual_project_memory": "1"},
-        "capabilities": [*COGNITIVE_CAPABILITIES, *CONTEXTUAL_CAPABILITIES],
+        "contracts": {"cognitive_memory": "1", "contextual_project_memory": "1", "sessions": "1"},
+        "capabilities": [
+            *COGNITIVE_CAPABILITIES,
+            *CONTEXTUAL_CAPABILITIES,
+            *SESSIONS_CAPABILITIES,
+        ],
     }
 
 

@@ -37,6 +37,10 @@ from sofias_memory.services.sessions import SessionService
 _SESSION_NOT_FOUND_404 = error_response(
     "The target Session does not exist. ErrorEnvelope with error.code=INVALID_REQUEST."
 )
+_SESSION_DELETE_NOT_FOUND_404 = error_response(
+    "The Session does not exist, including after a previous delete. "
+    "ErrorEnvelope with error.code=SESSION_NOT_FOUND."
+)
 _SESSION_CREATE_CONFLICT_409 = error_response(
     "A Session with this session_id already exists. Explicit create never "
     "upserts. ErrorEnvelope with error.code=INVALID_REQUEST."
@@ -147,6 +151,26 @@ async def update_session(
         data=result,
         meta=ResponseMeta(request_id=current_request_id()),
     )
+
+
+@router.delete(
+    "/sessions/{session_uuid}",
+    status_code=HTTPStatus.NO_CONTENT,
+    summary="Permanently delete a Session and its SessionEntries",
+    description=(
+        "Permanently delete an active or archived Session and all owned "
+        "SessionEntries and Agent<->Session associations. Queries and "
+        "PipelineRuns survive with their Session FK set to null, and "
+        "Queries' session_context_entry_ids are cleared. Does not delete "
+        "ingested Knowledge or Cognitive Memory. Not idempotent by resource "
+        "state: a second DELETE returns 404 SESSION_NOT_FOUND. PostgreSQL "
+        "only; no Neo4j operation."
+    ),
+    responses={HTTPStatus.NOT_FOUND: _SESSION_DELETE_NOT_FOUND_404},
+)
+async def delete_session(session_uuid: UUID, request: Request) -> None:
+    service = SessionService(session_factory=app_postgres_session_factory(request.app))
+    await service.delete_session(session_uuid)
 
 
 @router.post(

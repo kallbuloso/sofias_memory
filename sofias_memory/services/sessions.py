@@ -27,6 +27,7 @@ class SessionRepositoryForSessions(Protocol):
     async def add(self, session: Session) -> Session: ...
     async def get_by_id(self, session_id: UUID) -> Session | None: ...
     async def get_by_id_for_update(self, session_id: UUID) -> Session | None: ...
+    async def delete(self, session: Session) -> None: ...
     async def list_paginated(
         self,
         *,
@@ -37,8 +38,13 @@ class SessionRepositoryForSessions(Protocol):
     ) -> tuple[list[Session], int]: ...
 
 
+class QueryRepositoryForSessionDeletion(Protocol):
+    async def clear_session_context(self, session_id: UUID) -> None: ...
+
+
 class SessionUnitOfWork(Protocol):
     sessions: SessionRepositoryForSessions
+    queries: QueryRepositoryForSessionDeletion
 
     async def __aenter__(self) -> SessionUnitOfWork: ...
     async def __aexit__(self, exc_type: object, exc: object, traceback: object) -> None: ...
@@ -144,6 +150,21 @@ class SessionService:
             await uow.commit()
             return result
 
+    async def delete_session(self, session_uuid: UUID) -> None:
+        """Purge one Session and owned entries atomically, retaining audit.
+
+        A row lock serializes against concurrent appends and session-bound
+        submissions. The database cascades entries/Agent links and nulls the
+        Query/Run FKs; only the non-FK Query entry-id array needs clearing.
+        """
+        async with self._unit_of_work_factory() as uow:
+            session = await uow.sessions.get_by_id_for_update(session_uuid)
+            if session is None:
+                raise session_delete_not_found_error(session_uuid)
+            await uow.queries.clear_session_context(session_uuid)
+            await uow.sessions.delete(session)
+            await uow.commit()
+
     async def archive_session(self, session_uuid: UUID) -> SessionResult:
         async with self._unit_of_work_factory() as uow:
             session = await require_session_for_update(uow, session_uuid)
@@ -212,6 +233,15 @@ def session_result(session: Session) -> SessionResult:
 def session_not_found_error(session_uuid: UUID) -> SofiasMemoryError:
     return SofiasMemoryError(
         code=ErrorCode.INVALID_REQUEST,
+        status_code=HTTPStatus.NOT_FOUND,
+        message="Session does not exist.",
+        details={"session_uuid": str(session_uuid)},
+    )
+
+
+def session_delete_not_found_error(session_uuid: UUID) -> SofiasMemoryError:
+    return SofiasMemoryError(
+        code=ErrorCode.SESSION_NOT_FOUND,
         status_code=HTTPStatus.NOT_FOUND,
         message="Session does not exist.",
         details={"session_uuid": str(session_uuid)},

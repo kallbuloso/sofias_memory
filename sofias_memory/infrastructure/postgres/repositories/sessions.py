@@ -29,6 +29,11 @@ class SessionRepository:
         result = await self._session.scalar(statement)
         return cast(Session | None, result)
 
+    async def delete(self, session: Session) -> None:
+        """Delete a row already locked by the service; DB FKs own the cascades."""
+        await self._session.delete(session)
+        await self._session.flush()
+
     async def get_by_key(self, key: str) -> Session | None:
         statement = select(Session).where(Session.key == key)
         result = await self._session.scalar(statement)

@@ -41,9 +41,22 @@ integral guarantees of that contract, never separate capabilities. Each one
 corresponds to a working surface: Episodes, Context Checkpoints and the
 resume/context, explain and history intents of Contextual Recall."""
 
+SESSIONS_CONTRACT_VERSION = "1"
+
+SESSIONS_CAPABILITIES: tuple[str, ...] = (
+    "sessions.write",
+    "sessions.read",
+    "sessions.archive",
+    "sessions.delete",
+)
+"""Sessions v1 capabilities in stable order. Write covers explicit Session
+creation and SessionEntry append, read includes paginated entries and filters,
+archive covers archive/restore, and delete is permanent Session removal."""
+
 CONTRACTS: dict[str, str] = {
     "cognitive_memory": COGNITIVE_MEMORY_CONTRACT_VERSION,
     "contextual_project_memory": CONTEXTUAL_PROJECT_MEMORY_CONTRACT_VERSION,
+    "sessions": SESSIONS_CONTRACT_VERSION,
 }
 """Per-feature contract major versions, in deterministic order. Additive:
 a feature contract is never removed or renamed implicitly."""
@@ -51,6 +64,7 @@ a feature contract is never removed or renamed implicitly."""
 CAPABILITIES: tuple[str, ...] = (
     *COGNITIVE_MEMORY_CAPABILITIES,
     *CONTEXTUAL_PROJECT_MEMORY_CAPABILITIES,
+    *SESSIONS_CAPABILITIES,
 )
 """Every capability string advertised, grouped by feature in a frozen order."""
 
